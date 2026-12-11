@@ -22,10 +22,9 @@ fi
 
 PYTHON_BIN=""
 for candidate in \
-  /opt/python/cp311-cp311/bin/python \
-  /opt/python/cp310-cp310/bin/python \
   /opt/python/cp39-cp39/bin/python \
-  /opt/python/cp38-cp38/bin/python; do
+  /opt/python/cp38-cp38/bin/python \
+  /opt/python/cp310-cp310/bin/python; do
   if [[ -x "${candidate}" ]]; then
     PYTHON_BIN="${candidate}"
     break
