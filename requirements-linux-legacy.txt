@@ -5,4 +5,3 @@ secretstorage==3.3.3
 pyasn1
 pycryptodome
 cryptography==37.0.4
-cffi==1.15.1
