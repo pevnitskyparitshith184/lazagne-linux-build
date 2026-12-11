@@ -10,47 +10,50 @@ if [[ "$(uname -m)" != "x86_64" ]]; then
 fi
 
 if command -v yum >/dev/null 2>&1; then
-  yum install -y -q libsecret-devel gcc libffi-devel openssl-devel pkgconfig
+  yum install -y -q libsecret-devel gcc libffi-devel openssl-devel pkgconfig \
+    zlib-devel bzip2-devel readline-devel sqlite-devel xz-devel
 elif command -v dnf >/dev/null 2>&1; then
-  dnf install -y -q libsecret-devel gcc libffi-devel openssl-devel pkgconfig
+  dnf install -y -q libsecret-devel gcc libffi-devel openssl-devel pkgconfig \
+    zlib-devel bzip2-devel readline-devel sqlite-devel xz-devel
 else
   apt-get update -qq
-  apt-get install -y -qq libsecret-1-dev gcc libffi-dev libssl-dev pkg-config
+  apt-get install -y -qq libsecret-1-dev gcc libffi-dev libssl-dev pkg-config \
+    zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev liblzma-dev
 fi
 
-# manylinux2014 (CentOS 7, glibc 2.17): practical legacy floor for PyInstaller + shared libpython.
-# manylinux2010 opt Pythons are static-only; pre-GLIBC_2.14 targets need a custom image (see docker/README.md).
-PYTHON_BIN=""
-for candidate in \
-  /opt/python/cp39-cp39/bin/python \
-  /opt/python/cp310-cp310/bin/python \
-  /opt/python/cp311-cp311/bin/python; do
-  if [[ -x "${candidate}" ]]; then
-    PYTHON_BIN="${candidate}"
-    break
-  fi
-done
-if [[ -z "${PYTHON_BIN}" ]]; then
-  echo "No /opt/python cp39+ interpreter found in legacy build image." >&2
-  exit 1
+# /opt/python in manylinux images is static-only; build shared libpython on CentOS 7 toolchain (glibc 2.17).
+LEGACY_PY_PREFIX="${ROOT}/.cache/legacy-python39"
+PY_SOURCE_VERSION="${LEGACY_PY_SOURCE_VERSION:-3.9.18}"
+
+if [[ ! -x "${LEGACY_PY_PREFIX}/bin/python3" ]]; then
+  rm -rf "${LEGACY_PY_PREFIX}"
+  mkdir -p "${ROOT}/.cache"
+  curl -fsSL "https://www.python.org/ftp/python/${PY_SOURCE_VERSION}/Python-${PY_SOURCE_VERSION}.tgz" \
+    -o "/tmp/Python-${PY_SOURCE_VERSION}.tgz"
+  rm -rf "/tmp/Python-${PY_SOURCE_VERSION}"
+  tar -xzf "/tmp/Python-${PY_SOURCE_VERSION}.tgz" -C /tmp
+  pushd "/tmp/Python-${PY_SOURCE_VERSION}" >/dev/null
+  ./configure --prefix="${LEGACY_PY_PREFIX}" --enable-shared "LDFLAGS=-Wl,-rpath,${LEGACY_PY_PREFIX}/lib"
+  make -j"$(nproc)"
+  make install
+  popd >/dev/null
 fi
 
-PY_ROOT="$(cd "$(dirname "${PYTHON_BIN}")/.." && pwd)"
-export LD_LIBRARY_PATH="${PY_ROOT}/lib:${LD_LIBRARY_PATH:-}"
+PYTHON_BIN="${LEGACY_PY_PREFIX}/bin/python3"
+export LD_LIBRARY_PATH="${LEGACY_PY_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
 
 echo "Using PYTHON_BIN=${PYTHON_BIN} ($("${PYTHON_BIN}" --version 2>&1))"
 echo "Container libc: $(ldd --version 2>&1 | head -1)"
-ls -la "${PY_ROOT}/lib"/libpython* 2>/dev/null || true
+ls -la "${LEGACY_PY_PREFIX}/lib"/libpython* 2>/dev/null || true
 
 cd "${ROOT}"
-rm -rf .venv .legacy-standalone-python
+rm -rf .venv
 export ARCH_LABEL=amd64
 export BUILD_FLAVOR=legacy-glibc
 export ARCHIVE_SUFFIX=legacy-glibc
 export PYTHON_BIN
 export REQUIREMENTS_FILE="${ROOT}/requirements-linux-legacy.txt"
 export PIP_INSTALL_ARGS="--only-binary=cryptography,cffi,psutil,pycryptodome"
-export PYINSTALLER_SPEC="pyinstaller==5.13.2"
 bash scripts/build.sh
 
 BIN="${ROOT}/dist/amd64/laZagne"
