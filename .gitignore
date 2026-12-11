@@ -1,0 +1,13 @@
+# PyInstaller output
+build/
+dist/
+*.spec.bak
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# CI artifacts (published via Releases)
+release-staging/
