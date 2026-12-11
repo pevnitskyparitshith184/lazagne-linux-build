@@ -47,6 +47,8 @@ echo "Container libc: $(ldd --version 2>&1 | head -1)"
 ls -la "${LEGACY_PY_PREFIX}/lib"/libpython* 2>/dev/null || true
 
 cd "${ROOT}"
+git config --global --add safe.directory "${ROOT}"
+git config --global --add safe.directory "${ROOT}/upstream"
 rm -rf .venv
 export ARCH_LABEL=amd64
 export BUILD_FLAVOR=legacy-glibc
