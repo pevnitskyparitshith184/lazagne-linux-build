@@ -38,6 +38,7 @@ REQ_FILE="${REQUIREMENTS_FILE:-${ROOT}/requirements-linux.txt}"
 pip install ${PIP_INSTALL_ARGS:-} -r "${REQ_FILE}" pyinstaller
 
 cd "${LINUX_SRC}"
+HIDDEN_IMPORTS=()
 mapfile -t HIDDEN_IMPORTS < <(python3 hook-sys.py)
 
 PYI_ARGS=(--noconfirm --clean --additional-hooks-dir=. -F "--name=${DIST_NAME}")

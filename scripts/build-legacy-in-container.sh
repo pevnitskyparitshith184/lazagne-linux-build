@@ -22,9 +22,9 @@ fi
 
 PYTHON_BIN=""
 for candidate in \
+  /opt/python/cp310-cp310/bin/python \
   /opt/python/cp39-cp39/bin/python \
-  /opt/python/cp38-cp38/bin/python \
-  /opt/python/cp310-cp310/bin/python; do
+  /opt/python/cp38-cp38/bin/python; do
   if [[ -x "${candidate}" ]]; then
     PYTHON_BIN="${candidate}"
     break
@@ -44,7 +44,7 @@ export BUILD_FLAVOR=legacy-glibc
 export ARCHIVE_SUFFIX=legacy-glibc
 export PYTHON_BIN
 export REQUIREMENTS_FILE="${ROOT}/requirements-linux-legacy.txt"
-export PIP_INSTALL_ARGS="--only-binary=cryptography,cffi,psutil"
+export PIP_INSTALL_ARGS="--only-binary=cryptography,cffi,psutil,pycryptodome"
 bash scripts/build.sh
 
 BIN="${ROOT}/dist/amd64/laZagne"
