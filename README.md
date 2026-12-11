@@ -16,7 +16,7 @@ Each release includes:
 
 - `lazagne-linux-amd64.tar.gz` — x86_64 binary and metadata  
 - `lazagne-linux-arm64.tar.gz` — ARM64 binary and metadata  
-- `BUILD.md` — bundled dependency versions and upstream commit  
+- `BUILD.md` — bundled dependency versions, upstream commit, and UPX size metadata  
 - `checksums.txt` — SHA-256 of release files  
 
 Verify before use:
@@ -65,6 +65,8 @@ cd lazagne-linux-build
 bash scripts/build.sh
 # Binary: dist/<arch>/laZagne
 ```
+
+CI installs **UPX** (`upx-ucl`) and runs `upx --best` (fallback `--lzma`) on the PyInstaller ELF before packaging. Packed binaries are smaller; some AV/sandbox tools may flag UPX — use only on authorized systems. See generated `BUILD.md` for before/after sizes per build.
 
 ## CI
 

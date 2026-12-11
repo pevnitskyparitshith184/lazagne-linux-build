@@ -38,7 +38,8 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-venv python3-dev libsecret-1-dev
+          sudo apt-get install -y -qq python3-venv python3-dev libsecret-1-dev upx-ucl
+          upx --version | head -1
 
       - name: Build binary
         env:
