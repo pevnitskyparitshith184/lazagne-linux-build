@@ -5,6 +5,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LINUX_SRC="${ROOT}/upstream/Linux"
 DIST_NAME="${DIST_NAME:-laZagne}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+BUILD_FLAVOR="${BUILD_FLAVOR:-modern}"
+ARCHIVE_SUFFIX="${ARCHIVE_SUFFIX:-}"
 UNAME_ARCH="$(uname -m)"
 case "${ARCH_LABEL:-}" in
   amd64|arm64) ARCH="${ARCH_LABEL}" ;;
@@ -25,7 +28,7 @@ if [[ ! -f "${LINUX_SRC}/laZagne.py" ]]; then
   exit 1
 fi
 
-python3 -m venv "${ROOT}/.venv"
+"${PYTHON_BIN}" -m venv "${ROOT}/.venv"
 # shellcheck disable=SC1091
 source "${ROOT}/.venv/bin/activate"
 
@@ -103,7 +106,12 @@ apply_upx() {
   return 0
 }
 
-apply_upx "${OUT_DIR}/${DIST_NAME}"
+if [[ "${BUILD_FLAVOR}" != "legacy-glibc" ]]; then
+  apply_upx "${OUT_DIR}/${DIST_NAME}"
+else
+  UPX_STATUS="skipped (legacy glibc build)"
+  UPX_NOTE="Legacy glibc binaries are shipped uncompressed for compatibility."
+fi
 
 UPSTREAM_SHA="$(git -C "${ROOT}/upstream" rev-parse HEAD)"
 python3 -m pip freeze > "${OUT_DIR}/pip-freeze.txt"
@@ -115,6 +123,7 @@ cat > "${OUT_DIR}/BUILD.md" <<EOF
 | --- | --- |
 | Upstream repo | https://github.com/AlessandroZ/LaZagne |
 | Upstream commit | \`${UPSTREAM_SHA}\` |
+| Build flavor | \`${BUILD_FLAVOR}\` |
 | Build host | \`$(uname -s) ${ARCH}\` |
 | Python | \`$(python3 --version 2>&1)\` |
 | PyInstaller | \`$(pyinstaller --version 2>&1)\` |
@@ -142,6 +151,24 @@ $(cat "${OUT_DIR}/pip-freeze.txt")
 $(sed 's/^/- /' "${ROOT}/requirements-linux.txt" | grep -v '^- #')
 EOF
 
+if command -v strings >/dev/null 2>&1; then
+  mapfile -t GLIBC_SYMS < <(strings "${OUT_DIR}/${DIST_NAME}" | grep -E '^GLIBC_' | sort -Vu)
+  GLIBC_TAIL="$(printf '%s\n' "${GLIBC_SYMS[@]}" | tail -5 | paste -sd ', ' -)"
+  {
+    echo ""
+    echo "## glibc symbol versions (ELF, \`strings\`)"
+    echo ""
+    echo "Highest five distinct \`GLIBC_*\` symbols: **${GLIBC_TAIL:-n/a}**"
+    echo ""
+    echo "<details><summary>All \`GLIBC_*\` symbols</summary>"
+    echo ""
+    echo "\`\`\`"
+    printf '%s\n' "${GLIBC_SYMS[@]}"
+    echo "\`\`\`"
+    echo "</details>"
+  } >> "${OUT_DIR}/BUILD.md"
+fi
+
 cp "${OUT_DIR}/BUILD.md" "${STAGING}/BUILD.md"
 cp "${OUT_DIR}/${DIST_NAME}" "${STAGING}/${DIST_NAME}"
 
@@ -149,7 +176,11 @@ cd "${OUT_DIR}"
 sha256sum "${DIST_NAME}" BUILD.md pip-freeze.txt > checksums.txt
 cp checksums.txt "${STAGING}/"
 
-ARCHIVE="lazagne-linux-${ARCH}.tar.gz"
+if [[ -n "${ARCHIVE_SUFFIX}" ]]; then
+  ARCHIVE="lazagne-linux-${ARCH}-${ARCHIVE_SUFFIX}.tar.gz"
+else
+  ARCHIVE="lazagne-linux-${ARCH}.tar.gz"
+fi
 tar -czf "${ROOT}/dist/${ARCHIVE}" -C "${OUT_DIR}" "${DIST_NAME}" BUILD.md pip-freeze.txt checksums.txt
 cp "${ROOT}/dist/${ARCHIVE}" "${STAGING}/"
 
