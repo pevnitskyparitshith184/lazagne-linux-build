@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGE="${LEGACY_BUILD_IMAGE:-quay.io/pypa/manylinux2010_x86_64}"
+IMAGE="${LEGACY_BUILD_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is required for legacy glibc builds (image: ${IMAGE})" >&2

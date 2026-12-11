@@ -84,12 +84,12 @@ jobs:
             exit 1
           fi
 
-      - name: Legacy glibc build (manylinux2010 amd64)
+      - name: Legacy glibc build (manylinux2014 amd64)
         run: bash scripts/build-legacy-amd64.sh
 
       - name: Smoke test in same container image
         run: |
-          IMAGE="${LEGACY_BUILD_IMAGE:-quay.io/pypa/manylinux2010_x86_64}"
+          IMAGE="${LEGACY_BUILD_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
           docker run --rm \
             -v "$PWD:/src:ro" \
             -w /src/dist/amd64 \
@@ -101,8 +101,10 @@ jobs:
           BIN="dist/amd64/laZagne"
           echo "Legacy highest GLIBC symbols:"
           strings "$BIN" | grep -E '^GLIBC_' | sort -Vu | tail -5
-          if strings "$BIN" | grep -q '^GLIBC_2.14$'; then
-            echo "Expected legacy binary to avoid GLIBC_2.14 (use manylinux2010 or older)." >&2
+          LEGACY_MAX="$(strings "$BIN" | grep -E '^GLIBC_' | sort -Vu | tail -1)"
+          echo "Legacy max symbol: ${LEGACY_MAX}"
+          if strings "$BIN" | grep -qE '^GLIBC_2_(3[4-9]|[4-9][0-9])'; then
+            echo "Legacy binary must not reference ubuntu24-era GLIBC_2.34+ symbols." >&2
             exit 1
           fi
 

@@ -16,7 +16,7 @@ Each release includes:
 
 - `lazagne-linux-amd64.tar.gz` — x86_64 binary (modern hosts, built on Ubuntu 24.04 CI; UPX when available)  
 - `lazagne-linux-arm64.tar.gz` — ARM64 binary (modern hosts)  
-- `lazagne-linux-amd64-legacy-glibc.tar.gz` — **amd64 only**, for older glibc (built in `manylinux2010` Docker; see `docker/README.md`)  
+- `lazagne-linux-amd64-legacy-glibc.tar.gz` — **amd64 only**, for older glibc (built in `manylinux2014` Docker; see `docker/README.md`)  
 - `BUILD.md` — bundled dependency versions, upstream commit, UPX size metadata (modern amd64)  
 - `BUILD-legacy-amd64.md` — legacy amd64 build metadata including recorded `GLIBC_*` symbols  
 - `checksums.txt` — SHA-256 of release files  
@@ -96,7 +96,7 @@ bash scripts/build-legacy-amd64.sh
 # Artifact: dist/lazagne-linux-amd64-legacy-glibc.tar.gz
 ```
 
-Legacy builds skip UPX (not installed in the manylinux2010 image).
+Legacy builds skip UPX (not installed in the manylinux2014 image).
 
 ## CI
 
