@@ -47,6 +47,64 @@ mkdir -p "${OUT_DIR}" "${STAGING}"
 cp -f "dist/${DIST_NAME}" "${OUT_DIR}/${DIST_NAME}"
 chmod +x "${OUT_DIR}/${DIST_NAME}"
 
+# Optional UPX compression (CI installs upx-ucl). Restore from backup on failure.
+UPX_STATUS="not installed"
+UPX_SIZE_BEFORE=""
+UPX_SIZE_AFTER=""
+UPX_NOTE=""
+
+apply_upx() {
+  local target="$1"
+  local bak="${target}.pre-upx"
+  local mode log ok=0
+
+  if ! command -v upx >/dev/null 2>&1; then
+    echo "UPX: upx not in PATH — skipping compression" >&2
+    UPX_STATUS="skipped (upx not installed)"
+    UPX_NOTE="Install \`upx-ucl\` (Debian/Ubuntu) to compress release binaries."
+    return 0
+  fi
+
+  UPX_SIZE_BEFORE="$(stat -c%s "${target}")"
+  cp -f "${target}" "${bak}"
+
+  for mode in --best --lzma; do
+    cp -f "${bak}" "${target}"
+    chmod +x "${target}"
+    echo "UPX: trying ${mode} on ${target} (${UPX_SIZE_BEFORE} bytes)..." >&2
+    log="$(mktemp)"
+    if upx "${mode}" "${target}" >"${log}" 2>&1; then
+      cat "${log}" >&2
+      rm -f "${log}" "${bak}"
+      UPX_SIZE_AFTER="$(stat -c%s "${target}")"
+      UPX_STATUS="applied (${mode})"
+      ok=1
+      break
+    fi
+    echo "UPX: ${mode} failed:" >&2
+    cat "${log}" >&2
+    rm -f "${log}"
+  done
+
+  if [[ "${ok}" -ne 1 ]]; then
+    cp -f "${bak}" "${target}"
+    chmod +x "${target}"
+    rm -f "${bak}"
+    UPX_SIZE_AFTER="${UPX_SIZE_BEFORE}"
+    if [[ "${ARCH}" == arm64 ]]; then
+      UPX_STATUS="skipped (arm64: UPX failed)"
+      UPX_NOTE="UPX often fails on some arm64 ELF builds; this release keeps an uncompressed binary for that arch."
+      echo "UPX: all modes failed on arm64 — shipping uncompressed binary (authorized builds only)." >&2
+      return 0
+    fi
+    echo "UPX: compression required on ${ARCH} but all modes failed." >&2
+    return 1
+  fi
+  return 0
+}
+
+apply_upx "${OUT_DIR}/${DIST_NAME}"
+
 UPSTREAM_SHA="$(git -C "${ROOT}/upstream" rev-parse HEAD)"
 python3 -m pip freeze > "${OUT_DIR}/pip-freeze.txt"
 
@@ -61,6 +119,17 @@ cat > "${OUT_DIR}/BUILD.md" <<EOF
 | Python | \`$(python3 --version 2>&1)\` |
 | PyInstaller | \`$(pyinstaller --version 2>&1)\` |
 | Binary | \`${DIST_NAME}\` (one-file ELF) |
+| UPX compression | ${UPX_STATUS} |
+| Binary size (bytes, pre-UPX) | ${UPX_SIZE_BEFORE:-n/a} |
+| Binary size (bytes, shipped) | ${UPX_SIZE_AFTER:-$(stat -c%s "${OUT_DIR}/${DIST_NAME}")} |
+
+## UPX packing
+
+Release binaries are compressed with [UPX](https://upx.github.io/) when the build host provides \`upx\` (e.g. \`upx --best\`, falling back to \`--lzma\`). This reduces download size; the binary self-decompresses at process start.
+
+**Authorized use only.** Some antivirus and sandbox products flag UPX-packed executables as suspicious even when the payload is legitimate security tooling. Verify checksums and only deploy on systems you are authorized to assess.
+
+${UPX_NOTE}
 
 ## Bundled Python packages (pip freeze)
 
