@@ -20,9 +20,9 @@ else
   apt-get install -y -qq libsecret-1-dev gcc libffi-dev libssl-dev pkg-config
 fi
 
+# cp310 in manylinux2010 is static-linked; PyInstaller needs libpython (cp39 has it).
 PYTHON_BIN=""
 for candidate in \
-  /opt/python/cp310-cp310/bin/python \
   /opt/python/cp39-cp39/bin/python \
   /opt/python/cp38-cp38/bin/python; do
   if [[ -x "${candidate}" ]]; then

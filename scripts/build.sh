@@ -35,7 +35,9 @@ source "${ROOT}/.venv/bin/activate"
 pip install --upgrade pip
 REQ_FILE="${REQUIREMENTS_FILE:-${ROOT}/requirements-linux.txt}"
 # shellcheck disable=SC2086
-pip install ${PIP_INSTALL_ARGS:-} -r "${REQ_FILE}" pyinstaller
+PYINSTALLER_SPEC="${PYINSTALLER_SPEC:-pyinstaller}"
+# shellcheck disable=SC2086
+pip install ${PIP_INSTALL_ARGS:-} -r "${REQ_FILE}" ${PYINSTALLER_SPEC}
 
 cd "${LINUX_SRC}"
 HIDDEN_IMPORTS=()
