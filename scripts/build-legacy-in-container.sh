@@ -45,6 +45,7 @@ export BUILD_FLAVOR=legacy-glibc
 export ARCHIVE_SUFFIX=legacy-glibc
 export PYTHON_BIN
 export REQUIREMENTS_FILE="${ROOT}/requirements-linux-legacy.txt"
+export PIP_INSTALL_ARGS="--only-binary=cryptography,cffi,psutil"
 bash scripts/build.sh
 
 BIN="${ROOT}/dist/amd64/laZagne"
