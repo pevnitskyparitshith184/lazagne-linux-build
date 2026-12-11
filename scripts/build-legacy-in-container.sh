@@ -45,6 +45,8 @@ export ARCHIVE_SUFFIX=legacy-glibc
 export PYTHON_BIN
 export REQUIREMENTS_FILE="${ROOT}/requirements-linux-legacy.txt"
 export PIP_INSTALL_ARGS="--only-binary=cryptography,cffi,psutil,pycryptodome"
+# PyInstaller 6.x requires shared libpython (unavailable on manylinux2010 opt Pythons).
+export PYINSTALLER_SPEC="pyinstaller==5.13.2"
 bash scripts/build.sh
 
 BIN="${ROOT}/dist/amd64/laZagne"
