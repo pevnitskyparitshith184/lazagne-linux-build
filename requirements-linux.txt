@@ -1,0 +1,6 @@
+# Linux runtime deps from upstream requirements.txt (platform-specific lines only).
+# Build tooling is installed separately in CI.
+psutil
+secretstorage
+pyasn1
+pycryptodome

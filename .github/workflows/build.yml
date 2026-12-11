@@ -1,0 +1,95 @@
+name: Build LaZagne (Linux)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify upstream pin
+        run: |
+          expected=858ff6f95f5176ae3c3c50a3ffc86723bf500a99
+          actual=$(git -C upstream rev-parse HEAD)
+          if [ "$actual" != "$expected" ]; then
+            echo "upstream at $actual, expected $expected" >&2
+            exit 1
+          fi
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-venv python3-dev libsecret-1-dev
+
+      - name: Build binary
+        env:
+          ARCH_LABEL: ${{ matrix.arch }}
+        run: bash scripts/build.sh
+
+      - name: Smoke test (offline help)
+        run: |
+          BIN="dist/${{ matrix.arch }}/laZagne"
+          "$BIN" -h | head -20
+          "$BIN" --version
+
+      - name: Upload per-arch artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazagne-${{ matrix.arch }}
+          path: |
+            dist/${{ matrix.arch }}/
+            dist/lazagne-linux-${{ matrix.arch }}.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Assemble release bundle
+        run: |
+          mkdir -p dist
+          cp artifacts/lazagne-amd64/lazagne-linux-amd64.tar.gz dist/
+          cp artifacts/lazagne-arm64/lazagne-linux-arm64.tar.gz dist/
+          cp artifacts/lazagne-amd64/amd64/BUILD.md dist/BUILD.md
+          (cd dist && sha256sum lazagne-linux-*.tar.gz BUILD.md > checksums.txt)
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/lazagne-linux-amd64.tar.gz
+            dist/lazagne-linux-arm64.tar.gz
+            dist/BUILD.md
+            dist/checksums.txt
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
