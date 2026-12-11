@@ -20,7 +20,7 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,13 +38,19 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-venv python3-dev libsecret-1-dev upx-ucl
+          sudo apt-get install -y -qq python3-venv python3-dev libsecret-1-dev upx-ucl binutils
           upx --version | head -1
 
       - name: Build binary
         env:
           ARCH_LABEL: ${{ matrix.arch }}
         run: bash scripts/build.sh
+
+      - name: Record glibc symbols (modern)
+        run: |
+          BIN="dist/${{ matrix.arch }}/laZagne"
+          echo "Highest GLIBC symbols:"
+          strings "$BIN" | grep -E '^GLIBC_' | sort -Vu | tail -5
 
       - name: Smoke test (offline help)
         run: |
@@ -60,9 +66,59 @@ jobs:
             dist/${{ matrix.arch }}/
             dist/lazagne-linux-${{ matrix.arch }}.tar.gz
 
+  build-legacy-amd64:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify upstream pin
+        run: |
+          expected=858ff6f95f5176ae3c3c50a3ffc86723bf500a99
+          actual=$(git -C upstream rev-parse HEAD)
+          if [ "$actual" != "$expected" ]; then
+            echo "upstream at $actual, expected $expected" >&2
+            exit 1
+          fi
+
+      - name: Legacy glibc build (manylinux2014 amd64)
+        run: bash scripts/build-legacy-amd64.sh
+
+      - name: Smoke test in same container image
+        run: |
+          IMAGE="${LEGACY_BUILD_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -w /src/dist/amd64 \
+            "$IMAGE" \
+            bash -lc './laZagne -h | head -20 && ./laZagne --version'
+
+      - name: Verify legacy glibc ceiling
+        run: |
+          BIN="dist/amd64/laZagne"
+          echo "Legacy highest GLIBC symbols:"
+          strings "$BIN" | grep -E '^GLIBC_' | sort -Vu | tail -5
+          LEGACY_MAX="$(strings "$BIN" | grep -E '^GLIBC_' | sort -Vu | tail -1)"
+          echo "Legacy max symbol: ${LEGACY_MAX}"
+          if strings "$BIN" | grep -qE '^GLIBC_2_(3[4-9]|[4-9][0-9])'; then
+            echo "Legacy binary must not reference ubuntu24-era GLIBC_2.34+ symbols." >&2
+            exit 1
+          fi
+
+      - name: Upload legacy artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazagne-amd64-legacy-glibc
+          path: |
+            dist/amd64/
+            dist/lazagne-linux-amd64-legacy-glibc.tar.gz
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, build-legacy-amd64]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -79,8 +135,10 @@ jobs:
           mkdir -p dist
           cp artifacts/lazagne-amd64/lazagne-linux-amd64.tar.gz dist/
           cp artifacts/lazagne-arm64/lazagne-linux-arm64.tar.gz dist/
+          cp artifacts/lazagne-amd64-legacy-glibc/lazagne-linux-amd64-legacy-glibc.tar.gz dist/
           cp artifacts/lazagne-amd64/amd64/BUILD.md dist/BUILD.md
-          (cd dist && sha256sum lazagne-linux-*.tar.gz BUILD.md > checksums.txt)
+          cp artifacts/lazagne-amd64-legacy-glibc/amd64/BUILD.md dist/BUILD-legacy-amd64.md
+          (cd dist && sha256sum lazagne-linux-*.tar.gz BUILD.md BUILD-legacy-amd64.md > checksums.txt)
           ls -lh dist/
 
       - name: Publish GitHub Release
@@ -89,7 +147,9 @@ jobs:
           files: |
             dist/lazagne-linux-amd64.tar.gz
             dist/lazagne-linux-arm64.tar.gz
+            dist/lazagne-linux-amd64-legacy-glibc.tar.gz
             dist/BUILD.md
+            dist/BUILD-legacy-amd64.md
             dist/checksums.txt
           generate_release_notes: true
         env:

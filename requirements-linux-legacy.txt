@@ -1,0 +1,7 @@
+# Same runtime deps as requirements-linux.txt, with pins suitable for manylinux2010
+# (prefer prebuilt manylinux wheels; avoid compiling cryptography on glibc 2.12).
+psutil
+secretstorage==3.3.3
+pyasn1
+pycryptodome==3.16.0
+cryptography==37.0.4
