@@ -41,7 +41,7 @@ pip install ${PIP_INSTALL_ARGS:-} -r "${REQ_FILE}" ${PYINSTALLER_SPEC}
 
 cd "${LINUX_SRC}"
 HIDDEN_IMPORTS=()
-mapfile -t HIDDEN_IMPORTS < <(python3 hook-sys.py)
+mapfile -t HIDDEN_IMPORTS < <(python3 hook-sys.py | tr -d '\r')
 
 PYI_ARGS=(--noconfirm --clean --additional-hooks-dir=. -F "--name=${DIST_NAME}")
 for mod in "${HIDDEN_IMPORTS[@]}"; do

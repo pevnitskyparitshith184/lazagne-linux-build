@@ -20,22 +20,24 @@ else
   apt-get install -y -qq libsecret-1-dev gcc libffi-dev libssl-dev pkg-config
 fi
 
-# cp310 in manylinux2010 is static-linked; PyInstaller needs libpython (cp39 has it).
-PYTHON_BIN=""
-for candidate in \
-  /opt/python/cp39-cp39/bin/python \
-  /opt/python/cp38-cp38/bin/python; do
-  if [[ -x "${candidate}" ]]; then
-    PYTHON_BIN="${candidate}"
-    break
-  fi
-done
-if [[ -z "${PYTHON_BIN}" ]]; then
-  PYTHON_BIN="$(command -v python3)"
+# manylinux2010 /opt/python builds are static-only; PyInstaller needs libpython.so.
+# Astral python-build-standalone ships a shared libpython on an older glibc baseline.
+STANDALONE_PY_DIR="${ROOT}/.legacy-standalone-python"
+STANDALONE_TARBALL_URL="${STANDALONE_PY_URL:-https://github.com/astral-sh/python-build-standalone/releases/download/20241016/cpython-3.9.20%2B20241016-x86_64-unknown-linux-gnu-install_only.tar.gz}"
+
+if [[ ! -x "${STANDALONE_PY_DIR}/bin/python3" ]]; then
+  rm -rf "${STANDALONE_PY_DIR}"
+  mkdir -p "${STANDALONE_PY_DIR}"
+  curl -fsSL "${STANDALONE_TARBALL_URL}" | tar -xz -C "${STANDALONE_PY_DIR}" --strip-components=1
 fi
 
+PYTHON_BIN="${STANDALONE_PY_DIR}/bin/python3"
+export LD_LIBRARY_PATH="${STANDALONE_PY_DIR}/lib:${LD_LIBRARY_PATH:-}"
+
 echo "Using PYTHON_BIN=${PYTHON_BIN} ($("${PYTHON_BIN}" --version 2>&1))"
+echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
 echo "Container libc: $(ldd --version 2>&1 | head -1)"
+ls -la "${STANDALONE_PY_DIR}/lib"/libpython* 2>/dev/null || true
 
 cd "${ROOT}"
 rm -rf .venv
@@ -45,8 +47,7 @@ export ARCHIVE_SUFFIX=legacy-glibc
 export PYTHON_BIN
 export REQUIREMENTS_FILE="${ROOT}/requirements-linux-legacy.txt"
 export PIP_INSTALL_ARGS="--only-binary=cryptography,cffi,psutil,pycryptodome"
-# PyInstaller 6.x requires shared libpython (unavailable on manylinux2010 opt Pythons).
-export PYINSTALLER_SPEC="pyinstaller==5.13.2"
+export PYINSTALLER_SPEC="pyinstaller==6.3.0"
 bash scripts/build.sh
 
 BIN="${ROOT}/dist/amd64/laZagne"
