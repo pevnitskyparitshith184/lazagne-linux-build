@@ -12,12 +12,12 @@ fi
 # manylinux2010 (CentOS 6, glibc 2.12): lowest practical floor for PyInstaller on Linux x86_64.
 # manylinux2014 still links GLIBC_2.14+ and does not help hosts missing that symbol.
 if command -v yum >/dev/null 2>&1; then
-  yum install -y -q libsecret-devel gcc
+  yum install -y -q libsecret-devel gcc libffi-devel openssl-devel pkgconfig
 elif command -v dnf >/dev/null 2>&1; then
-  dnf install -y -q libsecret-devel gcc
+  dnf install -y -q libsecret-devel gcc libffi-devel openssl-devel pkgconfig
 else
   apt-get update -qq
-  apt-get install -y -qq libsecret-1-dev gcc
+  apt-get install -y -qq libsecret-1-dev gcc libffi-dev libssl-dev pkg-config
 fi
 
 PYTHON_BIN=""
@@ -44,6 +44,7 @@ export ARCH_LABEL=amd64
 export BUILD_FLAVOR=legacy-glibc
 export ARCHIVE_SUFFIX=legacy-glibc
 export PYTHON_BIN
+export REQUIREMENTS_FILE="${ROOT}/requirements-linux-legacy.txt"
 bash scripts/build.sh
 
 BIN="${ROOT}/dist/amd64/laZagne"
