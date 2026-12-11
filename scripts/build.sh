@@ -157,8 +157,8 @@ $(sed 's/^/- /' "${ROOT}/requirements-linux.txt" | grep -v '^- #')
 EOF
 
 if command -v strings >/dev/null 2>&1; then
-  mapfile -t GLIBC_SYMS < <(strings "${OUT_DIR}/${DIST_NAME}" | grep -E '^GLIBC_' | sort -Vu)
-  GLIBC_TAIL="$(printf '%s\n' "${GLIBC_SYMS[@]}" | tail -5 | paste -sd ', ' -)"
+  mapfile -t GLIBC_SYMS < <(strings "${OUT_DIR}/${DIST_NAME}" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)*' | sort -Vu)
+  GLIBC_TAIL="$(printf '%s\n' "${GLIBC_SYMS[@]}" | tail -5 | tr '\n' ',' | sed 's/,$//')"
   {
     echo ""
     echo "## glibc symbol versions (ELF, \`strings\`)"
